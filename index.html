@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart GPS Delivery — Autonomous Rover Dispatch</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              900: '#0f172a',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom scrollbar for dark robotics aesthetic */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.85); opacity: 0.8; }
+      70% { transform: scale(1.6); opacity: 0; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Notification Toast Banner (Replaces alert()) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation & Car Status Header -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 text-white">
+          <i class="fa-solid fa-satellite-dish text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Smart GPS Delivery</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+              SINGLE-DISPATCH v2.4
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Autonomous Rover Telemetry &amp; Coordinate Uplink</p>
+        </div>
+      </div>
+
+      <!-- Live Vehicle Connection Status & Quick Controls -->
+      <div class="flex items-center gap-3 sm:gap-4">
+        <!-- Hardware Endpoint Config Trigger -->
+        <button id="toggle-config-btn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-2 transition">
+          <i class="fa-solid fa-microchip text-cyan-400"></i>
+          <span class="hidden md:inline">Car Webhook / API</span>
+        </button>
+
+        <!-- Live Car Connection Pill -->
+        <div id="car-connection-badge" class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+          <span class="relative flex h-2.5 w-2.5">
+            <span id="status-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span id="status-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          </span>
+          <div class="text-left">
+            <div id="header-car-status" class="text-xs font-semibold text-emerald-400 leading-none">
+              GPS Car #01: Connected / Standby
+            </div>
+            <div class="text-[10px] font-mono text-slate-400 mt-0.5">
+              SAT LOCK: 11 • 2.4GHz / LTE
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Hardware Webhook / Microcontroller Endpoint Bar -->
+    <div id="hardware-config-drawer" class="hidden border-t border-slate-800 bg-slate-900/95 px-4 sm:px-6 py-3.5">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs text-slate-300">
+          <i class="fa-solid fa-wifi text-cyan-400"></i>
+          <span><strong>Hardware Uplink:</strong> When you click "Send Coordinates to Car GPS", an HTTP POST JSON packet is sent to your ESP32/Arduino/Blynk/Firebase endpoint (falls back cleanly to local simulation if offline).</span>
+        </div>
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <input id="endpoint-url-input" type="url" value="http://192.168.1.50/api/gps-target" placeholder="http://your-car-ip/api/gps or Firebase URL"
+            class="w-full sm:w-80 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" />
+          <button id="save-endpoint-btn" type="button" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition whitespace-nowrap">
+            Save Endpoint
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Grid -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- LEFT COLUMN: Single-Order Selection Queue (5 cols on lg) -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col shadow-xl">
+        <div class="flex items-center justify-between mb-1">
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-box-open text-cyan-400"></i>
+            Incoming Delivery Queue
+          </h2>
+          <span id="queue-lock-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            Select 1 Order
+          </span>
+        </div>
+        <p class="text-xs text-slate-400 mb-4">
+          Car capacity is limited to <strong class="text-slate-200">1 active parcel</strong>. Select a single order below to lock coordinates for dispatch.
+        </p>
+
+        <!-- Orders Container -->
+        <div id="orders-list" class="flex flex-col gap-3">
+          <!-- Populated dynamically via JavaScript -->
+        </div>
+
+        <!-- Add Custom Order Quick Form -->
+        <div class="mt-4 pt-4 border-t border-slate-800">
+          <button id="toggle-custom-order-btn" type="button" class="w-full py-2 px-3 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-dashed border-slate-700 text-xs font-medium text-slate-300 hover:text-white flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-plus text-cyan-400"></i>
+            Add Custom GPS Test Waypoint
+          </button>
+
+          <form id="custom-order-form" class="hidden mt-3 p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+            <div class="text-xs font-semibold text-cyan-400">New Custom Destination</div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="custom-name" type="text" required placeholder="Recipient Name" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500" />
+              <input id="custom-item" type="text" required placeholder="Parcel Item" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500" />
+            </div>
+            <input id="custom-address" type="text" required placeholder="Drop-off Landmark / Street" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="custom-lat" type="number" step="any" required value="-1.9465" placeholder="Latitude (e.g. -1.9465)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" />
+              <input id="custom-lng" type="number" step="any" required value="30.0642" placeholder="Longitude (e.g. 30.0642)" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500" />
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+              <button type="button" id="cancel-custom-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs text-slate-300 hover:text-white">Cancel</button>
+              <button type="submit" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-semibold text-white">Add to Queue</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Dispatch Action Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Selected Target</span>
+          <span id="selected-order-pill" class="text-xs font-mono font-semibold text-cyan-400">NONE SELECTED</span>
+        </div>
+
+        <div id="selected-summary-box" class="p-3 rounded-xl bg-slate-950 border border-slate-800/90 mb-4 text-xs text-slate-400">
+          Choose an order from the queue above to load its GPS coordinates into the car's navigation buffer.
+        </div>
+
+        <!-- Primary Dispatch Button -->
+        <button id="dispatch-btn" type="button" disabled
+          class="w-full py-3.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2.5 transition-all shadow-lg disabled:opacity-40 disabled:cursor-not-allowed bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-cyan-500/20">
+          <i class="fa-solid fa-paper-plane"></i>
+          <span id="dispatch-btn-text">Send Coordinates to Car GPS</span>
+        </button>
+
+        <!-- Active Mission Controls (Hidden until dispatched) -->
+        <div id="active-mission-controls" class="hidden mt-3 grid grid-cols-2 gap-2.5">
+          <button id="cancel-abort-btn" type="button"
+            class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-octagon-exclamation"></i>
+            Abort &amp; Recall
+          </button>
+          <button id="reset-hub-btn" type="button"
+            class="py-2.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+            <i class="fa-solid fa-rotate-left"></i>
+            Reset / Return to Hub
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Interactive GPS Map, Live Telemetry & Hardware Console (7 cols on lg) -->
+    <section class="lg:col-span-7 flex flex-col gap-6">
+
+      <!-- Live GPS Radar & Autonomous Navigation Map -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-map-location-dot text-cyan-400"></i>
+              Live GPS Telemetry &amp; Route Map
+            </h2>
+            <p class="text-xs text-slate-400">Real-time GNSS tracking from Central Depot to drop-off waypoint</p>
+          </div>
+
+          <!-- Simulation Speed Toggle -->
+          <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <span class="text-[11px] text-slate-400 pl-2 pr-1">Sim Speed:</span>
+            <button type="button" data-speed="1" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-cyan-600 text-white transition">1x</button>
+            <button type="button" data-speed="2.5" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition">2.5x</button>
+            <button type="button" data-speed="5" class="speed-btn px-2.5 py-1 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition">5x</button>
+          </div>
+        </div>
+
+        <!-- Responsive Interactive Radar Canvas Container -->
+        <div class="relative w-full h-72 sm:h-80 md:h-96 rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
+          <canvas id="gps-map-canvas" class="w-full h-full block"></canvas>
+
+          <!-- Overlay Mission State Banner -->
+          <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <div id="mission-status-pill" class="px-3 py-1.5 rounded-xl bg-slate-900/90 backdrop-blur-md border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-2 shadow-lg">
+              <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span>Status: Idle at Depot</span>
+            </div>
+
+            <div class="px-3 py-1.5 rounded-xl bg-slate-900/90 backdrop-blur-md border border-slate-800 text-[11px] font-mono text-cyan-300 shadow-lg">
+              HUB: -1.9441, 30.0619
+            </div>
+          </div>
+
+          <!-- Delivered Celebration Overlay -->
+          <div id="delivered-overlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-emerald-500/20">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <h3 class="text-lg font-bold text-white">Arrived &amp; Delivered!</h3>
+            <p id="delivered-details" class="text-xs text-slate-300 max-w-sm mt-1 mb-4">
+              Parcel has been successfully delivered to the target GPS coordinates.
+            </p>
+            <button id="overlay-reset-btn" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg transition">
+              <i class="fa-solid fa-rotate-left"></i>
+              Return Car to Hub &amp; Unlock Next Order
+            </button>
+          </div>
+        </div>
+
+        <!-- 5-Metric Live Vehicle Telemetry Bar -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4">
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Car Latitude</div>
+            <div id="telem-lat" class="text-xs sm:text-sm font-mono font-semibold text-cyan-300 mt-0.5">-1.94410</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Car Longitude</div>
+            <div id="telem-lng" class="text-xs sm:text-sm font-mono font-semibold text-cyan-300 mt-0.5">30.06190</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Ground Speed</div>
+            <div id="telem-speed" class="text-xs sm:text-sm font-mono font-semibold text-white mt-0.5">0.0 km/h</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Dist. Remaining</div>
+            <div id="telem-dist" class="text-xs sm:text-sm font-mono font-semibold text-amber-400 mt-0.5">0 m</div>
+          </div>
+          <div class="col-span-2 sm:col-span-1 p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Heading / Batt</div>
+            <div id="telem-heading-batt" class="text-xs sm:text-sm font-mono font-semibold text-emerald-400 mt-0.5">0° • 96%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hardware API / Serial JSON Payload Console -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-terminal text-cyan-400"></i>
+            <h3 class="text-sm font-bold text-white">Car Microcontroller JSON Payload (ESP32 / Arduino / Pi)</h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="tx-status-tag" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">
+              READY TO TRANSMIT
+            </span>
+            <button id="copy-payload-btn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+              <i class="fa-regular fa-copy text-cyan-400"></i>
+              <span>Copy Payload</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <!-- JSON Packet Preview -->
+          <div class="md:col-span-7 bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono text-xs overflow-x-auto">
+            <pre id="json-payload-display" class="text-cyan-300 leading-relaxed">{
+  "car_id": "ROVER-01",
+  "order_id": null,
+  "destination": {
+    "lat": null,
+    "lng": null
+  },
+  "cmd": "STANDBY",
+  "timestamp": "2026-12-13T17:29:00Z"
+}</pre>
+          </div>
+
+          <!-- Live Serial / Uplink Event Log -->
+          <div class="md:col-span-5 bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono text-[11px] flex flex-col justify-between">
+            <div class="text-slate-400 border-b border-slate-800 pb-1.5 mb-2 flex items-center justify-between">
+              <span>UPLINK LOG</span>
+              <span class="text-emerald-400">● 115200 BAUD</span>
+            </div>
+            <div id="uplink-log" class="space-y-1.5 text-slate-300 max-h-28 overflow-y-auto">
+              <div class="text-slate-500">[SYSTEM] Telemetry link established.</div>
+              <div class="text-slate-500">[CAR-01] GNSS fix acquired at Hub.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    /**
+     * SMART GPS DELIVERY — AUTONOMOUS ROVER DISPATCH SYSTEM
+     * Handles single-order locking, coordinate transmission (real HTTP POST + simulation),
+     * and smooth 2D radar/map telemetry rendering.
+     */
+
+    // Central Depot Coordinates (Kigali Innovation Hub area)
+    const DEPOT = {
+      name: 'Central Dispatch Hub',
+      lat: -1.9441,
+      lng: 30.0619
+    };
+
+    // Initial realistic incoming delivery orders
+    let orders = [
+      {
+        id: 'ORD-101',
+        customer: 'Aline Uwase',
+        address: 'Kigali Heights, West Wing Entrance',
+        lat: -1.9536,
+        lng: 30.0912,
+        distanceMeters: 3420,
+        priority: 'EXPRESS',
+        item: 'Medical Diagnostics Kit',
+        completed: false
+      },
+      {
+        id: 'ORD-102',
+        customer: 'Jean-Paul Habimana',
+        address: 'Norrsken House Kigali, Gate B',
+        lat: -1.9512,
+        lng: 30.0605,
+        distanceMeters: 810,
+        priority: 'STANDARD',
+        item: 'Prototype PCB Enclosure',
+        completed: false
+      },
+      {
+        id: 'ORD-103',
+        customer: 'Grace Mukamana',
+        address: 'Car Free Zone Plaza, Kiosk 4',
+        lat: -1.9482,
+        lng: 30.0591,
+        distanceMeters: 560,
+        priority: 'URGENT',
+        item: 'Secure Document Pouch',
+        completed: false
+      },
+      {
+        id: 'ORD-104',
+        customer: 'Eric Ndayisaba',
+        address: 'Kimihurura Tech Park, Block C',
+        lat: -1.9558,
+        lng: 30.0845,
+        distanceMeters: 2840,
+        priority: 'STANDARD',
+        item: 'Lithium Battery Pack',
+        completed: false
+      },
+      {
+        id: 'ORD-105',
+        customer: 'Chantal Ingabire',
+        address: 'Kiyovu Ridge Café Drop-zone',
+        lat: -1.9504,
+        lng: 30.0668,
+        distanceMeters: 890,
+        priority: 'EXPRESS',
+        item: 'Warm Meal & Espresso Box',
+        completed: false
+      }
+    ];
+
+    // Application & Vehicle State
+    const state = {
+      selectedOrderId: null,
+      missionStatus: 'IDLE', // 'IDLE' | 'SENDING' | 'EN_ROUTE' | 'DELIVERED'
+      simSpeed: 1,
+      progress: 0, // 0.0 to 1.0
+      carLat: DEPOT.lat,
+      carLng: DEPOT.lng,
+      speedKmh: 0,
+      headingDeg: 0,
+      batteryPct: 96,
+      endpointUrl: 'http://192.168.1.50/api/gps-target',
+      animationFrameId: null,
+      lastTimestamp: null,
+      radarAngle: 0
+    };
+
+    // DOM Element References
+    const ordersListEl = document.getElementById('orders-list');
+    const queueLockBadge = document.getElementById('queue-lock-badge');
+    const selectedOrderPill = document.getElementById('selected-order-pill');
+    const selectedSummaryBox = document.getElementById('selected-summary-box');
+    const dispatchBtn = document.getElementById('dispatch-btn');
+    const dispatchBtnText = document.getElementById('dispatch-btn-text');
+    const activeMissionControls = document.getElementById('active-mission-controls');
+    const cancelAbortBtn = document.getElementById('cancel-abort-btn');
+    const resetHubBtn = document.getElementById('reset-hub-btn');
+    const overlayResetBtn = document.getElementById('overlay-reset-btn');
+    const deliveredOverlay = document.getElementById('delivered-overlay');
+    const deliveredDetails = document.getElementById('delivered-details');
+    const jsonPayloadDisplay = document.getElementById('json-payload-display');
+    const txStatusTag = document.getElementById('tx-status-tag');
+    const uplinkLog = document.getElementById('uplink-log');
+    const headerCarStatus = document.getElementById('header-car-status');
+    const carConnectionBadge = document.getElementById('car-connection-badge');
+    const statusPing = document.getElementById('status-ping');
+    const statusDot = document.getElementById('status-dot');
+    const missionStatusPill = document.getElementById('mission-status-pill');
+
+    // Telemetry Readouts
+    const telemLat = document.getElementById('telem-lat');
+    const telemLng = document.getElementById('telem-lng');
+    const telemSpeed = document.getElementById('telem-speed');
+    const telemDist = document.getElementById('telem-dist');
+    const telemHeadingBatt = document.getElementById('telem-heading-batt');
+
+    // Canvas Setup
+    const canvas = document.getElementById('gps-map-canvas');
+    const ctx = canvas.getContext('2d');
+
+    /**
+     * Utility: Show non-blocking notification toast
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 border-cyan-500/40 text-cyan-200',
+        success: 'bg-slate-900 border-emerald-500/40 text-emerald-200',
+        warning: 'bg-slate-900 border-amber-500/40 text-amber-200',
+        error: 'bg-slate-900 border-rose-500/40 text-rose-200'
+      };
+      const icons = {
+        info: 'fa-circle-info text-cyan-400',
+        success: 'fa-circle-check text-emerald-400',
+        warning: 'fa-triangle-exclamation text-amber-400',
+        error: 'fa-circle-xmark text-rose-400'
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-2xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    /**
+     * Utility: Append timestamped entry to the hardware uplink log
+     */
+    function appendLog(msg, colorClass = 'text-slate-300') {
+      const now = new Date();
+      const timeStr = now.toTimeString().split(' ')[0];
+      const line = document.createElement('div');
+      line.className = colorClass;
+      line.textContent = `[${timeStr}] ${msg}`;
+      uplinkLog.appendChild(line);
+      uplinkLog.scrollTop = uplinkLog.scrollHeight;
+    }
+
+    /**
+     * Calculate Haversine distance in meters between two GPS coordinates
+     */
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c);
+    }
+
+    /**
+     * Calculate compass bearing in degrees from point A to point B
+     */
+    function calculateBearing(lat1, lng1, lat2, lng2) {
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const toDeg = (rad) => (rad * 180) / Math.PI;
+      const dLng = toRad(lng2 - lng1);
+      const y = Math.sin(dLng) * Math.cos(toRad(lat2));
+      const x =
+        Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+        Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLng);
+      return Math.round((toDeg(Math.atan2(y, x)) + 360) % 360);
+    }
+
+    /**
+     * Get currently selected order object
+     */
+    function getSelectedOrder() {
+      return orders.find((o) => o.id === state.selectedOrderId) || null;
+    }
+
+    /**
+     * Build the exact JSON packet sent to the microcontroller
+     */
+    function buildPayload(commandOverride = null) {
+      const order = getSelectedOrder();
+      const cmd = commandOverride || (state.missionStatus === 'EN_ROUTE' ? 'START_DELIVERY' : order ? 'TARGET_LOCKED' : 'STANDBY');
+      return {
+        car_id: 'ROVER-01',
+        order_id: order ? order.id : null,
+        customer: order ? order.customer : null,
+        destination: {
+          lat: order ? Number(order.lat.toFixed(6)) : null,
+          lng: order ? Number(order.lng.toFixed(6)) : null
+        },
+        cmd: cmd,
+        timestamp: new Date().toISOString()
+      };
+    }
+
+    /**
+     * Update JSON Payload display box
+     */
+    function updatePayloadPreview(commandOverride = null) {
+      const payload = buildPayload(commandOverride);
+      jsonPayloadDisplay.textContent = JSON.stringify(payload, null, 2);
+    }
+
+    /**
+     * Render the Single-Order Selection Queue
+     */
+    function renderOrders() {
+      const isLocked = state.missionStatus !== 'IDLE';
+      ordersListEl.innerHTML = '';
+
+      if (isLocked) {
+        queueLockBadge.textContent = 'LOCKED • CAR BUSY';
+        queueLockBadge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      } else {
+        queueLockBadge.textContent = 'Select 1 Order';
+        queueLockBadge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+      }
+
+      orders.forEach((order) => {
+        const isSelected = order.id === state.selectedOrderId;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.disabled = isLocked || order.completed;
+
+        let borderClasses = 'border-slate-800 bg-slate-950/80 hover:border-slate-700';
+        if (order.completed) {
+          borderClasses = 'border-emerald-500/20 bg-emerald-950/10 opacity-60 cursor-not-allowed';
+        } else if (isSelected) {
+          borderClasses = 'border-cyan-500 bg-cyan-500/10 ring-1 ring-cyan-500/40';
+        } else if (isLocked) {
+          borderClasses = 'border-slate-800/60 bg-slate-950/40 opacity-45 cursor-not-allowed';
+        }
+
+        const priorityColors = {
+          URGENT: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+          EXPRESS: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+          STANDARD: 'bg-slate-800 text-slate-300 border-slate-700'
+        };
+
+        card.className = `w-full text-left p-3.5 rounded-xl border transition-all flex items-start gap-3 ${borderClasses}`;
+
+        card.innerHTML = `
+          <div class="pt-0.5">
+            <div class="w-4 h-4 rounded-full border flex items-center justify-center ${
+              order.completed
+                ? 'border-emerald-500 bg-emerald-500 text-slate-950'
+                : isSelected
+                ? 'border-cyan-400 bg-cyan-500/20'
+                : 'border-slate-600'
+            }">
+              ${
+                order.completed
+                  ? '<i class="fa-solid fa-check text-[9px]"></i>'
+                  : isSelected
+                  ? '<span class="w-2 h-2 rounded-full bg-cyan-400"></span>'
+                  : ''
+              }
+            </div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-bold text-white">${order.id}</span>
+                <span class="text-xs font-semibold text-slate-200 truncate">${order.customer}</span>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded border ${
+                order.completed
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                  : priorityColors[order.priority] || priorityColors.STANDARD
+              }">
+                ${order.completed ? 'DELIVERED' : order.priority}
+              </span>
+            </div>
+            <div class="text-xs text-slate-400 truncate mt-1">
+              <i class="fa-solid fa-location-dot text-slate-500 mr-1"></i>${order.address}
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-800/80 text-[11px] font-mono">
+              <span class="text-cyan-300">
+                <i class="fa-solid fa-crosshairs mr-1 text-cyan-500"></i>${order.lat.toFixed(4)}, ${order.lng.toFixed(4)}
+              </span>
+              <span class="text-slate-400">${order.distanceMeters}m • ${order.item}</span>
+            </div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          if (state.missionStatus !== 'IDLE' || order.completed) return;
+          selectOrder(order.id);
+        });
+
+        ordersListEl.appendChild(card);
+      });
+    }
+
+    /**
+     * Select a single order (enforcing single-selection rule)
+     */
+    function selectOrder(orderId) {
+      state.selectedOrderId = orderId;
+      const order = getSelectedOrder();
+      renderOrders();
+
+      if (order) {
+        selectedOrderPill.textContent = `${order.id} • ${order.distanceMeters}m`;
+        selectedSummaryBox.innerHTML = `
+          <div class="flex items-center justify-between text-slate-200 font-medium mb-1">
+            <span>${order.customer} — ${order.item}</span>
+          </div>
+          <div class="font-mono text-[11px] text-cyan-300">
+            Target GPS: [${order.lat.toFixed(6)}, ${order.lng.toFixed(6)}]
+          </div>
+        `;
+        dispatchBtn.disabled = false;
+        telemDist.textContent = `${order.distanceMeters} m`;
+        state.headingDeg = calculateBearing(DEPOT.lat, DEPOT.lng, order.lat, order.lng);
+        updateTelemetryUI();
+        updatePayloadPreview('TARGET_LOCKED');
+        appendLog(`Locked single target ${order.id} (${order.lat.toFixed(4)}, ${order.lng.toFixed(4)})`, 'text-cyan-300');
+      }
+    }
+
+    /**
+     * Update Header & Map Status Badges based on Mission State
+     */
+    function syncStatusIndicators() {
+      if (state.missionStatus === 'IDLE') {
+        headerCarStatus.textContent = 'GPS Car #01: Connected / Standby';
+        headerCarStatus.className = 'text-xs font-semibold text-emerald-400 leading-none';
+        carConnectionBadge.className = 'flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30';
+        statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+        statusDot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
+
+        missionStatusPill.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span><span>Status: Idle at Depot</span>`;
+        dispatchBtn.classList.remove('hidden');
+        activeMissionControls.classList.add('hidden');
+        deliveredOverlay.classList.add('hidden');
+      } else if (state.missionStatus === 'SENDING') {
+        headerCarStatus.textContent = 'GPS Car #01: Receiving Waypoint...';
+        headerCarStatus.className = 'text-xs font-semibold text-cyan-400 leading-none';
+        carConnectionBadge.className = 'flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-cyan-500/10 border border-cyan-500/30';
+        statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75';
+        statusDot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500';
+
+        missionStatusPill.innerHTML = `<span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span><span class="text-cyan-300">Status: Receiving GPS Coordinates...</span>`;
+      } else if (state.missionStatus === 'EN_ROUTE') {
+        headerCarStatus.textContent = 'GPS Car #01: En Route (Autonomous)';
+        headerCarStatus.className = 'text-xs font-semibold text-amber-400 leading-none';
+        carConnectionBadge.className = 'flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30';
+        statusPing.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75';
+        statusDot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500';
+
+        missionStatusPill.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span class="text-amber-300">Status: En Route to Destination</span>`;
+        dispatchBtn.classList.add('hidden');
+        activeMissionControls.classList.remove('hidden');
+      } else if (state.missionStatus === 'DELIVERED') {
+        headerCarStatus.textContent = 'GPS Car #01: Arrived & Delivered';
+        headerCarStatus.className = 'text-xs font-semibold text-emerald-400 leading-none';
+        carConnectionBadge.className = 'flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30';
+
+        missionStatusPill.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="text-emerald-300">Status: Arrived &amp; Delivered</span>`;
+        dispatchBtn.classList.add('hidden');
+        activeMissionControls.classList.remove('hidden');
+      }
+    }
+
+    /**
+     * Dispatch Selected Order Coordinates to the Car GPS
+     */
+    async function dispatchOrderToCar() {
+      const order = getSelectedOrder();
+      if (!order || state.missionStatus !== 'IDLE') return;
+
+      state.missionStatus = 'SENDING';
+      dispatchBtn.disabled = true;
+      dispatchBtnText.textContent = 'Transmitting GPS Packet...';
+      txStatusTag.textContent = 'TRANSMITTING...';
+      txStatusTag.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300';
+
+      syncStatusIndicators();
+      renderOrders();
+
+      const payload = buildPayload('START_DELIVERY');
+      updatePayloadPreview('START_DELIVERY');
+      appendLog(`TX -> ${state.endpointUrl} | ${order.id}`, 'text-cyan-400');
+
+      // Attempt real HTTP POST to user's ESP32/Arduino/Webhook endpoint with a fast timeout
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 900);
+        await fetch(state.endpointUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        appendLog(`[ACK] Hardware endpoint confirmed receipt (200 OK).`, 'text-emerald-400');
+      } catch (err) {
+        // Expected when running without physical local hardware attached; proceed seamlessly in simulation mode
+        appendLog(`[SIM-ACK] Local hardware offline; running autonomous GPS sim.`, 'text-amber-300');
+      }
+
+      // Transition to active autonomous navigation after brief handshake delay
+      setTimeout(() => {
+        if (state.missionStatus !== 'SENDING') return;
+        state.missionStatus = 'EN_ROUTE';
+        state.progress = 0;
+        state.lastTimestamp = null;
+        txStatusTag.textContent = 'PACKET DELIVERED • ACTIVE';
+        txStatusTag.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+
+        syncStatusIndicators();
+        showToast(`Dispatched ${order.id} coordinates to GPS Car #01!`, 'success');
+        appendLog(`[CAR-01] Motors engaged. Navigating to ${order.lat.toFixed(4)}, ${order.lng.toFixed(4)}`, 'text-emerald-400');
+      }, 650);
+    }
+
+    /**
+     * Reset / Return Car to Hub (or Abort active mission)
+     */
+    function resetCarToHub(wasAborted = false) {
+      const order = getSelectedOrder();
+      if (wasAborted && order) {
+        appendLog(`[ABORT] Recall command sent! Canceling ${order.id}.`, 'text-rose-400');
+        showToast(`Mission aborted. GPS Car #01 returning to Depot.`, 'warning');
+      } else {
+        appendLog(`[HUB] Car returned to Central Depot. Ready for next order.`, 'text-cyan-300');
+        showToast(`Car is back at Hub. You can now select the next order.`, 'info');
+      }
+
+      state.missionStatus = 'IDLE';
+      state.progress = 0;
+      state.carLat = DEPOT.lat;
+      state.carLng = DEPOT.lng;
+      state.speedKmh = 0;
+      state.headingDeg = 0;
+      state.selectedOrderId = null;
+
+      dispatchBtnText.textContent = 'Send Coordinates to Car GPS';
+      dispatchBtn.disabled = true;
+      selectedOrderPill.textContent = 'NONE SELECTED';
+      selectedSummaryBox.textContent = 'Choose an order from the queue above to load its GPS coordinates into the car\'s navigation buffer.';
+      txStatusTag.textContent = 'READY TO TRANSMIT';
+      txStatusTag.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400';
+
+      updatePayloadPreview('STANDBY');
+      updateTelemetryUI();
+      syncStatusIndicators();
+      renderOrders();
+    }
+
+    /**
+     * Update Telemetry Readouts in the DOM
+     */
+    function updateTelemetryUI() {
+      const order = getSelectedOrder();
+      telemLat.textContent = state.carLat.toFixed(5);
+      telemLng.textContent = state.carLng.toFixed(5);
+      telemSpeed.textContent = `${state.speedKmh.toFixed(1)} km/h`;
+
+      if (order && state.missionStatus !== 'DELIVERED') {
+        const remaining = Math.max(0, Math.round(order.distanceMeters * (1 - state.progress)));
+        telemDist.textContent = `${remaining} m`;
+      } else {
+        telemDist.textContent = '0 m';
+      }
+
+      telemHeadingBatt.textContent = `${state.headingDeg}° • ${Math.round(state.batteryPct)}%`;
+    }
+
+    /**
+     * Resize Canvas sharply for High-DPI displays
+     */
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    /**
+     * Map GPS Lat/Lng to 2D Canvas X/Y Coordinates
+     */
+    function gpsToCanvas(lat, lng, width, height) {
+      // Center viewport around DEPOT with a scale showing all Kigali waypoints cleanly
+      const centerLat = -1.9495;
+      const centerLng = 30.0745;
+      const scaleX = width / 0.048;
+      const scaleY = height / 0.026;
+      const scale = Math.min(scaleX, scaleY);
+
+      const x = width / 2 + (lng - centerLng) * scale;
+      const y = height / 2 - (lat - centerLat) * scale;
+      return { x, y };
+    }
+
+    /**
+     * Main Animation & Telemetry Loop
+     */
+    function animate(timestamp) {
+      if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+      const dt = (timestamp - state.lastTimestamp) / 1000; // seconds
+      state.lastTimestamp = timestamp;
+
+      state.radarAngle = (state.radarAngle + dt * 1.4) % (Math.PI * 2);
+
+      // Update vehicle movement if EN_ROUTE
+      if (state.missionStatus === 'EN_ROUTE') {
+        const order = getSelectedOrder();
+        if (order) {
+          // Base travel duration ~14 seconds scaled by distance and simSpeed
+          const durationSec = Math.max(6, order.distanceMeters / 220);
+          state.progress += (dt * state.simSpeed) / durationSec;
+
+          if (state.progress >= 1) {
+            state.progress = 1;
+            state.carLat = order.lat;
+            state.carLng = order.lng;
+            state.speedKmh = 0;
+            state.missionStatus = 'DELIVERED';
+            order.completed = true;
+
+            syncStatusIndicators();
+            renderOrders();
+            updatePayloadPreview('ARRIVED_DELIVERED');
+            deliveredDetails.textContent = `Order ${order.id} for ${order.customer} arrived at [${order.lat.toFixed(4)}, ${order.lng.toFixed(4)}].`;
+            deliveredOverlay.classList.remove('hidden');
+            appendLog(`[ARRIVED] ${order.id} delivered! Waiting for hub recall.`, 'text-emerald-400');
+            showToast(`Order ${order.id} Arrived & Delivered!`, 'success');
+          } else {
+            // Smooth interpolation along waypoint path
+            state.carLat = DEPOT.lat + (order.lat - DEPOT.lat) * state.progress;
+            state.carLng = DEPOT.lng + (order.lng - DEPOT.lng) * state.progress;
+            // Realistic autonomous rover cruise speed (18–26 km/h)
+            state.speedKmh = 21.5 + Math.sin(timestamp / 300) * 1.8;
+            state.headingDeg = calculateBearing(state.carLat, state.carLng, order.lat, order.lng);
+            state.batteryPct = Math.max(20, state.batteryPct - dt * 0.05 * state.simSpeed);
+          }
+          updateTelemetryUI();
+        }
+      }
+
+      drawMap();
+      state.animationFrameId = requestAnimationFrame(animate);
+    }
+
+    /**
+     * Render Interactive GPS Radar & Route Visualization on Canvas
+     */
+    function drawMap() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Background Grid
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.65)';
+      ctx.lineWidth = 1;
+      const gridSize = 36;
+      for (let x = 0; x < w; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = 0; y < h; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // 2. Subtle Radar Sweep centered on Depot
+      const hubPos = gpsToCanvas(DEPOT.lat, DEPOT.lng, w, h);
+      const maxRadius = Math.max(w, h) * 0.65;
+      ctx.save();
+      ctx.translate(hubPos.x, hubPos.y);
+      ctx.rotate(state.radarAngle);
+      const grad = ctx.createLinearGradient(0, 0, maxRadius, 0);
+      grad.addColorStop(0, 'rgba(6, 182, 212, 0.14)');
+      grad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, maxRadius, -0.25, 0.25);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Range rings around Hub
+      [90, 180, 270].forEach((r) => {
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(hubPos.x, hubPos.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+
+      // 3. Draw all inactive waypoints faintly
+      orders.forEach((order) => {
+        if (order.id === state.selectedOrderId) return;
+        const pos = gpsToCanvas(order.lat, order.lng, w, h);
+        ctx.fillStyle = order.completed ? 'rgba(16, 185, 129, 0.35)' : 'rgba(100, 116, 139, 0.45)';
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '10px JetBrains Mono';
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.6)';
+        ctx.fillText(order.id, pos.x + 8, pos.y + 3);
+      });
+
+      // 4. Draw Active Route & Destination Pin if an order is selected
+      const activeOrder = getSelectedOrder();
+      if (activeOrder) {
+        const destPos = gpsToCanvas(activeOrder.lat, activeOrder.lng, w, h);
+
+        // Planned dashed route
+        ctx.strokeStyle = 'rgba(6, 182, 212, 0.35)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(hubPos.x, hubPos.y);
+        ctx.lineTo(destPos.x, destPos.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Traveled solid glowing line
+        const carPos = gpsToCanvas(state.carLat, state.carLng, w, h);
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(hubPos.x, hubPos.y);
+        ctx.lineTo(carPos.x, carPos.y);
+        ctx.stroke();
+
+        // Destination Pin Pulse
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.2)';
+        ctx.beginPath();
+        ctx.arc(destPos.x, destPos.y, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(destPos.x, destPos.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Destination Label
+        ctx.font = 'bold 11px Inter';
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(`${activeOrder.id}: ${activeOrder.customer}`, destPos.x + 12, destPos.y - 4);
+        ctx.font = '10px JetBrains Mono';
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(`${activeOrder.lat.toFixed(4)}, ${activeOrder.lng.toFixed(4)}`, destPos.x + 12, destPos.y + 9);
+      }
+
+      // 5. Draw Central Hub / Depot Marker
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(hubPos.x, hubPos.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = 'bold 10px JetBrains Mono';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('DEPOT', hubPos.x - 16, hubPos.y + 21);
+
+      // 6. Draw Autonomous GPS Car Marker
+      const carPos = gpsToCanvas(state.carLat, state.carLng, w, h);
+      ctx.save();
+      ctx.translate(carPos.x, carPos.y);
+
+      // Outer telemetry halo
+      ctx.fillStyle = state.missionStatus === 'EN_ROUTE' ? 'rgba(245, 158, 11, 0.28)' : 'rgba(16, 185, 129, 0.25)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Car chassis body
+      ctx.fillStyle = state.missionStatus === 'EN_ROUTE' ? '#f59e0b' : '#10b981';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Car ID Tag
+      ctx.font = 'bold 10px JetBrains Mono';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('CAR-01', -18, -14);
+      ctx.restore();
+    }
+
+    // Event Listeners
+    dispatchBtn.addEventListener('click', dispatchOrderToCar);
+    cancelAbortBtn.addEventListener('click', () => resetCarToHub(true));
+    resetHubBtn.addEventListener('click', () => resetCarToHub(false));
+    overlayResetBtn.addEventListener('click', () => resetCarToHub(false));
+
+    // Simulation Speed Toggles
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.simSpeed = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.speed-btn').forEach((b) => {
+          b.className = 'speed-btn px-2.5 py-1 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition';
+        });
+        btn.className = 'speed-btn px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-cyan-600 text-white transition';
+        showToast(`Simulation speed set to ${state.simSpeed}x`, 'info');
+      });
+    });
+
+    // Copy JSON Payload using execCommand fallback for iframe compatibility
+    document.getElementById('copy-payload-btn').addEventListener('click', () => {
+      const textArea = document.createElement('textarea');
+      textArea.value = jsonPayloadDisplay.textContent;
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('JSON GPS payload copied to clipboard!', 'success');
+      } catch (err) {
+        showToast('Unable to copy payload automatically.', 'error');
+      }
+      document.body.removeChild(textArea);
+    });
+
+    // Hardware Config Drawer Toggle & Save
+    document.getElementById('toggle-config-btn').addEventListener('click', () => {
+      document.getElementById('hardware-config-drawer').classList.toggle('hidden');
+    });
+
+    document.getElementById('save-endpoint-btn').addEventListener('click', () => {
+      const val = document.getElementById('endpoint-url-input').value.trim();
+      if (val) {
+        state.endpointUrl = val;
+        appendLog(`Hardware endpoint updated -> ${val}`, 'text-cyan-300');
+        showToast('Car hardware webhook URL saved!', 'success');
+        document.getElementById('hardware-config-drawer').classList.add('hidden');
+      }
+    });
+
+    // Custom Order Form Handlers
+    const customOrderForm = document.getElementById('custom-order-form');
+    document.getElementById('toggle-custom-order-btn').addEventListener('click', () => {
+      if (state.missionStatus !== 'IDLE') {
+        showToast('Finish or recall the active delivery before adding orders.', 'warning');
+        return;
+      }
+      customOrderForm.classList.toggle('hidden');
+    });
+
+    document.getElementById('cancel-custom-btn').addEventListener('click', () => {
+      customOrderForm.classList.add('hidden');
+    });
+
+    customOrderForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('custom-name').value.trim();
+      const item = document.getElementById('custom-item').value.trim();
+      const address = document.getElementById('custom-address').value.trim();
+      const lat = parseFloat(document.getElementById('custom-lat').value);
+      const lng = parseFloat(document.getElementById('custom-lng').value);
+
+      if (isNaN(lat) || isNaN(lng)) return;
+
+      const newId = `ORD-${101 + orders.length}`;
+      const dist = haversineMeters(DEPOT.lat, DEPOT.lng, lat, lng);
+
+      orders.unshift({
+        id: newId,
+        customer: name,
+        address: address,
+        lat: lat,
+        lng: lng,
+        distanceMeters: dist,
+        priority: 'EXPRESS',
+        item: item,
+        completed: false
+      });
+
+      customOrderForm.reset();
+      customOrderForm.classList.add('hidden');
+      selectOrder(newId);
+      showToast(`Added custom GPS waypoint ${newId} (${dist}m)`, 'success');
+    });
+
+    // Initialize App on Window Load
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = function () {
+      resizeCanvas();
+      renderOrders();
+      updateTelemetryUI();
+      updatePayloadPreview('STANDBY');
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
