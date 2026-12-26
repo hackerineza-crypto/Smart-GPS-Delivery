@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autoguard Courire | Place an Order</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #070b14;
+            --bg-card: #0f172a;
+            --bg-input: #020617;
+            --border: #1e293b;
+            --accent: #f97316;
+            --accent-hover: #ea580c;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-main);
+            line-height: 1.6;
+        }
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(7, 11, 20, 0.9);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+        }
+        nav {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0.9rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            font-weight: 800;
+            font-size: 1.05rem;
+            text-transform: uppercase;
+            color: var(--text-main);
+            text-decoration: none;
+        }
+        .nav-brand img {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid var(--accent);
+        }
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            flex-wrap: wrap;
+        }
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+        .nav-links a:hover, .nav-links a.active { color: var(--text-main); }
+        .nav-links a.nav-cta {
+            background: var(--accent);
+            color: white;
+            padding: 0.5rem 1.15rem;
+            border-radius: 999px;
+        }
+        .nav-links a.nav-cta:hover { background: var(--accent-hover); }
+
+        .order-wrapper {
+            max-width: 580px;
+            margin: 3.5rem auto 4.5rem;
+            padding: 0 1.5rem;
+        }
+        .order-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+        }
+        .order-card h1 {
+            margin: 0 0 0.4rem;
+            font-size: 1.85rem;
+        }
+        .subtitle {
+            color: var(--text-muted);
+            margin: 0 0 1.75rem;
+            font-size: 0.95rem;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        @media (max-width: 520px) {
+            .form-grid { grid-template-columns: 1fr; }
+        }
+        .field { margin-bottom: 1.1rem; }
+        label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            margin-bottom: 0.4rem;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 0.78rem 0.95rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            font-family: inherit;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        .submit-btn {
+            width: 100%;
+            padding: 0.95rem;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(90deg, #f97316, #ea580c);
+            color: white;
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 0.5rem;
+        }
+        .submit-btn:hover { opacity: 0.93; }
+        #status-msg {
+            display: none;
+            margin-top: 1rem;
+            padding: 0.9rem 1rem;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 2rem 1.5rem;
+            text-align: center;
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <nav>
+            <a href="index.html" class="nav-brand">
+                <img src="logo.png" alt="Autoguard Courire">
+                <span>Autoguard Courire</span>
+            </a>
+            <div class="nav-links">
+                <a href="index.html">How It Works</a>
+                <a href="about.html">What It Solves</a>
+                <a href="order.html" class="nav-cta active">Order Now</a>
+            </div>
+        </nav>
+    </header>
+
+    <section class="order-wrapper">
+        <div class="order-card">
+            <h1>Place a Delivery Order</h1>
+            <p class="subtitle">Enter your delivery details below and we will receive your request immediately.</p>
+
+            <form id="order-form" action="https://formsubmit.co/ajax/hackerineza@gmail.com" method="POST">
+                <input type="hidden" name="_subject" value="New Autoguard Courire Order!">
+                <input type="hidden" name="_template" value="table">
+                <input type="hidden" name="_captcha" value="false">
+
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="name">Full Name</label>
+                        <input type="text" id="name" name="Customer Name" placeholder="Your name" required>
+                    </div>
+                    <div class="field">
+                        <label for="phone">Phone Number</label>
+                        <input type="tel" id="phone" name="Phone Number" placeholder="+250 7XX XXX XXX" required>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="pickup">Pickup Location</label>
+                    <input type="text" id="pickup" name="Pickup Location" placeholder="Where should we pick up?" required>
+                </div>
+
+                <div class="field">
+                    <label for="dropoff">Delivery Destination</label>
+                    <input type="text" id="dropoff" name="Delivery Destination" placeholder="Where should we deliver?" required>
+                </div>
+
+                <div class="field">
+                    <label for="item">Package Type</label>
+                    <select id="item" name="Package Type">
+                        <option value="Small Parcel">Small Parcel</option>
+                        <option value="Food / Drinks">Food / Drinks</option>
+                        <option value="Documents">Documents</option>
+                        <option value="Other">Other (describe below)</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="notes">Extra Instructions</label>
+                    <textarea id="notes" name="Notes" rows="3" placeholder="Any landmarks or special notes?"></textarea>
+                </div>
+
+                <button type="submit" class="submit-btn" id="submit-btn">Send Delivery Request</button>
+                <div id="status-msg"></div>
+            </form>
+        </div>
+    </section>
+
+    <footer>
+        &copy; 2026 Autoguard Courire. All rights reserved.
+    </footer>
+
+    <script>
+        const form = document.getElementById('order-form');
+        const btn = document.getElementById('submit-btn');
+        const statusMsg = document.getElementById('status-msg');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            btn.disabled = true;
+            btn.textContent = 'Sending...';
+            statusMsg.style.display = 'none';
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'Accept': 'application/json' }
+                });
+
+                if (response.ok) {
+                    statusMsg.style.display = 'block';
+                    statusMsg.style.background = 'rgba(34, 197, 94, 0.12)';
+                    statusMsg.style.border = '1px solid rgba(34, 197, 94, 0.35)';
+                    statusMsg.style.color = '#86efac';
+                    statusMsg.textContent = 'Order sent! Check hackerineza@gmail.com (and Spam folder if it is your first test).';
+                    form.reset();
+                } else {
+                    throw new Error('Submission failed');
+                }
+            } catch (err) {
+                statusMsg.style.display = 'block';
+                statusMsg.style.background = 'rgba(239, 68, 68, 0.12)';
+                statusMsg.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+                statusMsg.style.color = '#fca5a5';
+                statusMsg.textContent = 'Could not send email. Upload all 3 pages online (GitHub Pages or Netlify) and activate the FormSubmit link in your email.';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Send Delivery Request';
+            }
+        });
+    </script>
+
+</body>
+</html>

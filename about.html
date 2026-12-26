@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Autoguard Courire | What It Solves</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #070b14;
+            --bg-card: #0f172a;
+            --border: #1e293b;
+            --accent: #f97316;
+            --accent-hover: #ea580c;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-main);
+            line-height: 1.6;
+        }
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(7, 11, 20, 0.9);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+        }
+        nav {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 0.9rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            font-weight: 800;
+            font-size: 1.05rem;
+            text-transform: uppercase;
+            color: var(--text-main);
+            text-decoration: none;
+        }
+        .nav-brand img {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid var(--accent);
+        }
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            flex-wrap: wrap;
+        }
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+        .nav-links a:hover, .nav-links a.active { color: var(--text-main); }
+        .nav-links a.nav-cta {
+            background: var(--accent);
+            color: white;
+            padding: 0.5rem 1.15rem;
+            border-radius: 999px;
+        }
+        .nav-links a.nav-cta:hover { background: var(--accent-hover); }
+
+        .hero {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 4rem 1.5rem 2rem;
+            text-align: center;
+        }
+        h1 {
+            font-size: clamp(2rem, 5vw, 3.2rem);
+            font-weight: 800;
+            margin: 0 0 1rem;
+            background: linear-gradient(135deg, #ffffff 30%, #fb923c 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .hero p { color: var(--text-muted); font-size: 1.1rem; max-width: 650px; margin: 0 auto; }
+
+        .section {
+            max-width: 1000px;
+            margin: 2.5rem auto 4rem;
+            padding: 0 1.5rem;
+        }
+        .section h2 {
+            font-size: 1.75rem;
+            margin-bottom: 1.25rem;
+            border-left: 4px solid var(--accent);
+            padding-left: 0.75rem;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1.25rem;
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+        }
+        .card h3 { margin: 0 0 0.5rem; font-size: 1.15rem; color: #fb923c; }
+        .card p { margin: 0; color: var(--text-muted); font-size: 0.95rem; }
+
+        .cta-box {
+            text-align: center;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2.5rem 1.5rem;
+            max-width: 800px;
+            margin: 0 auto 4rem;
+        }
+        .btn-primary {
+            display: inline-block;
+            background: linear-gradient(90deg, #f97316, #ea580c);
+            color: white;
+            padding: 0.9rem 1.8rem;
+            border-radius: 10px;
+            text-decoration: none;
+            font-weight: 700;
+            margin-top: 0.75rem;
+        }
+        footer {
+            border-top: 1px solid var(--border);
+            padding: 2rem 1.5rem;
+            text-align: center;
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <nav>
+            <a href="index.html" class="nav-brand">
+                <img src="logo.png" alt="Autoguard Courire">
+                <span>Autoguard Courire</span>
+            </a>
+            <div class="nav-links">
+                <a href="index.html">How It Works</a>
+                <a href="about.html" class="active">What It Solves</a>
+                <a href="order.html" class="nav-cta">Order Now</a>
+            </div>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <h1>What It Does &amp; What It Solves</h1>
+        <p>Autoguard Courire is a custom-built medium-sized delivery car designed to make local deliveries faster, safer, and easier for everyone.</p>
+    </section>
+
+    <section class="section">
+        <h2>What Autoguard Courire Does</h2>
+        <div class="grid">
+            <div class="card">
+                <h3>Small Parcels &amp; Packages</h3>
+                <p>Carries everyday boxes, supplies, and personal items securely from point A to point B.</p>
+            </div>
+            <div class="card">
+                <h3>Food &amp; Drinks</h3>
+                <p>Keeps takeout orders and beverages upright and protected inside the enclosed cargo space.</p>
+            </div>
+            <div class="card">
+                <h3>Important Documents</h3>
+                <p>Moves papers, folders, and business items directly between homes, schools, and offices.</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <h2>Problems It Solves</h2>
+        <div class="grid">
+            <div class="card">
+                <h3>Slow &amp; Unreliable Deliveries</h3>
+                <p>Short local errands often take too long. A dedicated medium-sized delivery car streamlines quick neighborhood trips.</p>
+            </div>
+            <div class="card">
+                <h3>Weather &amp; Package Damage</h3>
+                <p>Instead of exposing items to rain or dust, the enclosed build helps protect deliveries from start to finish.</p>
+            </div>
+            <div class="card">
+                <h3>Wasted Time on Errands</h3>
+                <p>People don't have to leave work, home, or school just to drop off or pick up a small item nearby.</p>
+            </div>
+        </div>
+    </section>
+
+    <div class="cta-box">
+        <h2>Ready to send a package?</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1.25rem;">Place your delivery request in under a minute.</p>
+        <a href="order.html" class="btn-primary">Go to Order Page</a>
+    </div>
+
+    <footer>
+        &copy; 2026 Autoguard Courire. All rights reserved.
+    </footer>
+
+</body>
+</html>
